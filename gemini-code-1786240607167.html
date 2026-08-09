@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Bé Ghép Nối Đúng - Động Vật & Thức Ăn</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Comic Sans MS', 'Fredoka', 'Segoe UI', Tahoma, sans-serif;
+      background: linear-gradient(135deg, #a8edd5 0%, #fed6e3 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Thanh điều khiển trên cùng */
+    .header {
+      width: 100%;
+      max-width: 900px;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .title {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #ff4757;
+      text-shadow: 2px 2px 0px #fff;
+      margin: 0;
+      text-align: center;
+    }
+
+    .btn-control {
+      background-color: #ff6b81;
+      color: white;
+      border: 3px solid #ffffff;
+      border-radius: 50px;
+      padding: 10px 20px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #ed4956;
+      transition: all 0.1s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-control:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #ed4956;
+    }
+
+    /* Khu vực chơi */
+    .game-container {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px;
+    }
+
+    /* Canvas vẽ đường nối */
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .column {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      height: 100%;
+      z-index: 3;
+      gap: 12px;
+    }
+
+    .item-card {
+      width: 110px;
+      height: 110px;
+      background: white;
+      border: 5px solid #70a1ff;
+      border-radius: 25px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+      transition: transform 0.2s, border-color 0.2s;
+      position: relative;
+    }
+
+    .item-card .icon {
+      font-size: 3rem;
+      line-height: 1;
+    }
+
+    .item-card .label {
+      font-size: 0.9rem;
+      font-weight: bold;
+      color: #2f3542;
+      margin-top: 4px;
+    }
+
+    .right-col .item-card {
+      border-color: #ffa502;
+    }
+
+    .item-card.matched {
+      background-color: #2ed573 !important;
+      border-color: #26af5f !important;
+      color: white;
+      transform: scale(0.95);
+      cursor: default;
+    }
+
+    .item-card.matched .label {
+      color: white;
+    }
+
+    /* Hiệu ứng rung khi chọn sai */
+    @keyframes shake {
+      0% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-10px); }
+      80% { transform: translateX(10px); }
+      100% { transform: translateX(0); }
+    }
+
+    .shake {
+      animation: shake 0.4s ease-in-out;
+      border-color: #ff4757 !important;
+    }
+
+    /* Ngôi sao hiệu ứng */
+    .star {
+      position: absolute;
+      font-size: 2.5rem;
+      pointer-events: none;
+      animation: popStar 0.8s ease-out forwards;
+      z-index: 10;
+    }
+
+    @keyframes popStar {
+      0% { opacity: 1; transform: scale(0.5) rotate(0deg); }
+      100% { opacity: 0; transform: scale(2) rotate(180deg) translateY(-50px); }
+    }
+
+    /* Modal chiến thắng */
+    .win-modal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .win-modal.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .win-content {
+      background: white;
+      padding: 30px;
+      border-radius: 30px;
+      text-align: center;
+      border: 6px solid #2ed573;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      max-width: 90%;
+      width: 350px;
+    }
+
+    .win-content h2 {
+      color: #2ed573;
+      font-size: 2rem;
+      margin-top: 0;
+    }
+
+    .win-content p {
+      font-size: 1.2rem;
+      color: #57606f;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .title { font-size: 1.3rem; }
+      .item-card { width: 85px; height: 85px; border-radius: 18px; }
+      .item-card .icon { font-size: 2.2rem; }
+      .item-card .label { font-size: 0.75rem; }
+      .btn-control { padding: 8px 14px; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <button class="btn-control" id="btnRestart">🔄 Chơi lại</button>
+    <h1 class="title">Bé Hãy Ghép Nối Cặp Đôi!</h1>
+    <button class="btn-control" id="btnFullscreen">⛶ Toàn màn hình</button>
+  </div>
+
+  <div class="game-container" id="gameArea">
+    <canvas id="canvas"></canvas>
+    
+    <!-- Cột bên trái: Động vật -->
+    <div class="column left-col" id="leftColumn"></div>
+
+    <!-- Cột bên phải: Thức ăn -->
+    <div class="column right-col" id="rightColumn"></div>
+  </div>
+
+  <!-- Thông báo chiến thắng -->
+  <div class="win-modal" id="winModal">
+    <div class="win-content">
+      <h2>🎉 TUYỆT VỜI! 🎉</h2>
+      <p>Bé đã ghép đúng tất cả rồi!</p>
+      <button class="btn-control" id="btnPlayAgain" style="margin: 0 auto;">🎮 Chơi Lại Nhé</button>
+    </div>
+  </div>
+
+  <script>
+    // Danh sách 6 cặp cần ghép nối
+    const gamePairs = [
+      { id: 'dog',    left: { icon: '🐶', name: 'Chú Chó' }, right: { icon: '🦴', name: 'Xương' } },
+      { id: 'cat',    left: { icon: '🐱', name: 'Con Mèo' }, right: { icon: '🐟', name: 'Cá' } },
+      { id: 'monkey', left: { icon: '🐵', name: 'Con Khỉ' }, right: { icon: '🍌', name: 'Chuối' } },
+      { id: 'rabbit', left: { icon: '🐰', name: 'Thỏ' },     right: { icon: '🥕', name: 'Cà Rốt' } },
+      { id: 'mouse',  left: { icon: '🐭', name: 'Chuột' },   right: { icon: '🧀', name: 'Phô Mai' } },
+      { id: 'bear',   left: { icon: '🐻', name: 'Gấu' },     right: { icon: '🍯', name: 'Hũ Mật' } }
+    ];
+
+    let matches = {}; // Lưu các cặp đã ghép thành công
+    let activeStartCard = null; // Thẻ đang được kéo từ bên trái
+    let currentTouchPos = null; // Vị trí đầu ngón tay/chuột hiện tại
+    let completedCount = 0;
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const leftCol = document.getElementById('leftColumn');
+    const rightCol = document.getElementById('rightColumn');
+    const gameArea = document.getElementById('gameArea');
+    const winModal = document.getElementById('winModal');
+
+    // Khởi tạo âm thanh bằng Web Audio API
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playTone(freq, duration, type = 'sine') {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'vi-VN';
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function playSuccessSound() {
+      speakText('Đúng rồi!');
+      setTimeout(() => playTone(523.25, 0.15), 50); // C5
+      setTimeout(() => playTone(659.25, 0.15), 150); // E5
+      setTimeout(() => playTone(783.99, 0.3),  250); // G5
+    }
+
+    function playErrorSound() {
+      speakText('Thử lại nhé!');
+      playTone(200, 0.25, 'sawtooth');
+    }
+
+    function playWinSound() {
+      speakText('Bé giỏi quá! Tuyệt vời!');
+    }
+
+    // Điều chỉnh kích thước Canvas
+    function resizeCanvas() {
+      const rect = gameArea.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      drawLines();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Trộn ngẫu nhiên danh sách
+    function shuffle(array) {
+      return array.slice().sort(() => Math.random() - 0.5);
+    }
+
+    // Tọa độ tâm của một thẻ so với Canvas
+    function getCardCenter(cardEl) {
+      const cardRect = cardEl.getBoundingClientRect();
+      const areaRect = gameArea.getBoundingClientRect();
+      return {
+        x: cardRect.left + cardRect.width / 2 - areaRect.left,
+        y: cardRect.top + cardRect.height / 2 - areaRect.top
+      };
+    }
+
+    // Vẽ tất cả các đường nối
+    function drawLines() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Vẽ các đường đã ghép thành công
+      Object.keys(matches).forEach(leftId => {
+        const leftEl = document.querySelector(`.item-card[data-id="${leftId}"][data-type="left"]`);
+        const rightEl = document.querySelector(`.item-card[data-id="${matches[leftId]}"][data-type="right"]`);
+        
+        if (leftEl && rightEl) {
+          const start = getCardCenter(leftEl);
+          const end = getCardCenter(rightEl);
+
+          ctx.beginPath();
+          ctx.moveTo(start.x, start.y);
+          ctx.lineTo(end.x, end.y);
+          ctx.strokeStyle = '#2ed573';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      });
+
+      // 2. Vẽ đường đang kéo
+      if (activeStartCard && currentTouchPos) {
+        const start = getCardCenter(activeStartCard);
+        const areaRect = gameArea.getBoundingClientRect();
+        const end = {
+          x: currentTouchPos.x - areaRect.left,
+          y: currentTouchPos.y - areaRect.top
+        };
+
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.strokeStyle = '#ff4757';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([10, 10]);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Tạo màn chơi
+    function initGame() {
+      matches = {};
+      activeStartCard = null;
+      currentTouchPos = null;
+      completedCount = 0;
+      winModal.classList.remove('show');
+
+      leftCol.innerHTML = '';
+      rightCol.innerHTML = '';
+
+      const shuffledLeft = shuffle(gamePairs);
+      const shuffledRight = shuffle(gamePairs);
+
+      shuffledLeft.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.dataset.id = item.id;
+        card.dataset.type = 'left';
+        card.innerHTML = `<span class="icon">${item.left.icon}</span><span class="label">${item.left.name}</span>`;
+        leftCol.appendChild(card);
+      });
+
+      shuffledRight.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.dataset.id = item.id;
+        card.dataset.type = 'right';
+        card.innerHTML = `<span class="icon">${item.right.icon}</span><span class="label">${item.right.name}</span>`;
+        rightCol.appendChild(card);
+      });
+
+      setTimeout(resizeCanvas, 50);
+    }
+
+    // Xử lý sự kiện vuốt/kéo chuột
+    function handleStart(e) {
+      const card = e.target.closest('.item-card');
+      if (!card || card.classList.contains('matched')) return;
+
+      // Chỉ cho phép kéo từ thẻ bên trái
+      if (card.dataset.type === 'left') {
+        activeStartCard = card;
+        const pointer = e.touches ? e.touches[0] : e;
+        currentTouchPos = { x: pointer.clientX, y: pointer.clientY };
+        drawLines();
+      }
+    }
+
+    function handleMove(e) {
+      if (!activeStartCard) return;
+      e.preventDefault();
+      const pointer = e.touches ? e.touches[0] : e;
+      currentTouchPos = { x: pointer.clientX, y: pointer.clientY };
+      drawLines();
+    }
+
+    function handleEnd(e) {
+      if (!activeStartCard) return;
+
+      const pointer = e.changedTouches ? e.changedTouches[0] : e;
+      const targetEl = document.elementFromPoint(pointer.clientX, pointer.clientY);
+      const rightCard = targetEl ? targetEl.closest('.item-card[data-type="right"]') : null;
+
+      const leftId = activeStartCard.dataset.id;
+
+      if (rightCard && !rightCard.classList.contains('matched')) {
+        const rightId = rightCard.dataset.id;
+
+        if (leftId === rightId) {
+          // Ghép ĐÚNG
+          matches[leftId] = rightId;
+          activeStartCard.classList.add('matched');
+          rightCard.classList.add('matched');
+
+          spawnStars(rightCard);
+          playSuccessSound();
+
+          completedCount++;
+          if (completedCount === gamePairs.length) {
+            setTimeout(() => {
+              playWinSound();
+              winModal.classList.add('show');
+            }, 600);
+          }
+        } else {
+          // Ghép SAI
+          activeStartCard.classList.add('shake');
+          rightCard.classList.add('shake');
+          playErrorSound();
+
+          setTimeout(() => {
+            activeStartCard.classList.remove('shake');
+            rightCard.classList.remove('shake');
+          }, 500);
+        }
+      }
+
+      activeStartCard = null;
+      currentTouchPos = null;
+      drawLines();
+    }
+
+    // Tạo hiệu ứng ngôi sao tỏa ra
+    function spawnStars(targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      for (let i = 0; i < 5; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.innerText = '⭐';
+        star.style.left = `${rect.left + rect.width / 2 + (Math.random() * 40 - 20)}px`;
+        star.style.top = `${rect.top + rect.height / 2 + (Math.random() * 40 - 20)}px`;
+        document.body.appendChild(star);
+
+        setTimeout(() => star.remove(), 800);
+      }
+    }
+
+    // Đăng ký sự kiện Tương tác (Hỗ trợ cả Chuột và Cảm ứng)
+    window.addEventListener('mousedown', handleStart);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleEnd);
+
+    window.addEventListener('touchstart', handleStart, { passive: false });
+    window.addEventListener('touchmove', handleMove, { passive: false });
+    window.addEventListener('touchend', handleEnd);
+
+    // Sự kiện Nút bấm
+    document.getElementById('btnRestart').addEventListener('click', initGame);
+    document.getElementById('btnPlayAgain').addEventListener('click', initGame);
+
+    // Chế độ toàn màn hình
+    document.getElementById('btnFullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+      }
+    });
+
+    // Bắt đầu trò chơi
+    initGame();
+  </script>
+</body>
+</html>
